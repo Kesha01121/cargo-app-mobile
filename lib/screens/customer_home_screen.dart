@@ -19,7 +19,6 @@ class CustomerHomeScreen extends StatelessWidget {
         title: const Text('Миний ачаа'),
         actions: const [LogoutButton()],
       ),
-      // Ачааны жагсаалт энд орно.
       body: user == null ? const SizedBox() : _RecipientLabel(user: user),
     );
   }
