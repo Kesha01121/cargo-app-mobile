@@ -5,12 +5,19 @@ import 'package:provider/provider.dart';
 import 'core/router.dart';
 import 'core/theme.dart';
 import 'data/auth_repository.dart';
+import 'data/parcel_repository.dart';
 import 'providers/auth_provider.dart';
+import 'providers/my_parcels_provider.dart';
 
 class CargoApp extends StatefulWidget {
-  const CargoApp({super.key, required this.authRepository});
+  const CargoApp({
+    super.key,
+    required this.authRepository,
+    required this.parcelRepository,
+  });
 
   final AuthRepository authRepository;
+  final ParcelRepository parcelRepository;
 
   @override
   State<CargoApp> createState() => _CargoAppState();
@@ -37,10 +44,16 @@ class _CargoAppState extends State<CargoApp> {
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider.value(
-      value: _auth,
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider.value(value: _auth),
+        ChangeNotifierProvider(
+          create: (_) => MyParcelsProvider(widget.parcelRepository),
+        ),
+      ],
       child: MaterialApp.router(
         title: 'Карго',
+        debugShowCheckedModeBanner: false,
         theme: appTheme(),
         routerConfig: _router,
       ),

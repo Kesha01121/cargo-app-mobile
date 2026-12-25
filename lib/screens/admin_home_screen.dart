@@ -15,6 +15,7 @@ class AdminHomeScreen extends StatelessWidget {
         title: const Text('Бүх ачаа'),
         actions: const [LogoutButton()],
       ),
+      // Бүх ачааны жагсаалт энд орно.
       body: Center(child: Text('Сайн байна уу, ${user?.name ?? ''}')),
     );
   }

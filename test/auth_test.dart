@@ -5,7 +5,9 @@ import 'package:cargo/data/auth_repository.dart';
 import 'package:cargo/data/local/app_database.dart';
 import 'package:cargo/data/local/session_storage.dart';
 import 'package:cargo/data/local/user_dao.dart';
+import 'package:cargo/data/parcel_repository.dart';
 import 'package:cargo/models/app_user.dart';
+import 'package:cargo/models/parcel.dart';
 import 'package:cargo/providers/auth_provider.dart';
 import 'package:cargo/screens/admin_home_screen.dart';
 import 'package:cargo/screens/customer_home_screen.dart';
@@ -50,6 +52,12 @@ class FakeAuthRepository implements AuthRepository {
 
   @override
   Future<void> logout() async => saved = null;
+}
+
+/// Ачаагүй хэрэглэгч.
+class EmptyParcelRepository extends Fake implements ParcelRepository {
+  @override
+  Future<List<Parcel>> getMine(AppUser user) async => [];
 }
 
 void main() {
@@ -141,7 +149,10 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
-        CargoApp(authRepository: FakeAuthRepository(saved: saved)),
+        CargoApp(
+          authRepository: FakeAuthRepository(saved: saved),
+          parcelRepository: EmptyParcelRepository(),
+        ),
       );
       await tester.pumpAndSettle();
     }

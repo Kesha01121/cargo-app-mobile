@@ -1,10 +1,13 @@
 import 'package:go_router/go_router.dart';
 
 import '../models/app_user.dart';
+import '../models/parcel.dart';
 import '../providers/auth_provider.dart';
 import '../screens/admin_home_screen.dart';
 import '../screens/customer_home_screen.dart';
 import '../screens/login_screen.dart';
+import '../screens/parcel_detail_screen.dart';
+import '../screens/parcel_form_screen.dart';
 import '../screens/register_screen.dart';
 import '../screens/splash_screen.dart';
 
@@ -16,7 +19,11 @@ class Routes {
   static const login = '/login';
   static const register = '/register';
   static const customerHome = '/home';
+  static const newParcel = '/home/new';
   static const adminHome = '/admin';
+
+  static String parcel(int id) => '/home/parcel/$id';
+  static String editParcel(int id) => '/home/parcel/$id/edit';
 }
 
 /// Router-ийн хамгаалалт: [path] руу орж болох бол null, үгүй бол очих ёстой
@@ -56,6 +63,25 @@ GoRouter createRouter(AuthProvider auth) => GoRouter(
     GoRoute(
       path: Routes.customerHome,
       builder: (_, _) => const CustomerHomeScreen(),
+      routes: [
+        GoRoute(path: 'new', builder: (_, _) => const ParcelFormScreen()),
+        GoRoute(
+          path: 'parcel/:id',
+          builder: (_, state) => ParcelDetailScreen(
+            parcelId: int.tryParse(state.pathParameters['id']!) ?? 0,
+          ),
+          routes: [
+            GoRoute(
+              path: 'edit',
+              // Засах ачааг дэлгэрэнгүй дэлгэц extra-аар дамжуулна.
+              redirect: (_, state) =>
+                  state.extra is Parcel ? null : Routes.customerHome,
+              builder: (_, state) =>
+                  ParcelFormScreen(parcel: state.extra! as Parcel),
+            ),
+          ],
+        ),
+      ],
     ),
     GoRoute(path: Routes.adminHome, builder: (_, _) => const AdminHomeScreen()),
   ],
