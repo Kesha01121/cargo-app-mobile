@@ -1,13 +1,14 @@
 import '../core/cargo_exception.dart';
 import '../core/parcel_rules.dart';
+import '../core/price.dart';
 import '../core/validators.dart';
 import '../models/app_user.dart';
+import '../models/owned_parcel.dart';
 import '../models/parcel.dart';
 import '../models/parcel_details.dart';
+import '../models/parcel_status.dart';
 import 'local/parcel_dao.dart';
 
-/// Ачааны үйлдлүүд. Санд хандахын өмнө энд эрх, дүрмийг шалгана: дэлгэц
-/// товчоо нуугаагүй байсан ч дүрэм зөрчигдөхгүй.
 class ParcelRepository {
   ParcelRepository(this._dao);
 
@@ -15,9 +16,49 @@ class ParcelRepository {
 
   Future<List<Parcel>> getMine(AppUser user) => _dao.getByOwner(user.id);
 
+  Future<List<OwnedParcel>> getAll(
+    AppUser user, {
+    String search = '',
+    ParcelStatus? status,
+  }) async {
+    checkAdmin(user);
+    return _dao.getAll(search: normalizeTrackCode(search), status: status);
+  }
+
+  Future<Map<ParcelStatus, int>> countByStatus(AppUser user) async {
+    checkAdmin(user);
+    return _dao.countByStatus();
+  }
+
   Future<ParcelDetails> getDetails(AppUser user, int id) async {
+    await _find(user, id);
+    final item = await _dao.getWithOwner(id);
+    return ParcelDetails(
+      parcel: item.parcel,
+      ownerName: item.ownerName,
+      ownerPhone: item.ownerPhone,
+      history: await _dao.getHistory(id),
+    );
+  }
+
+  Future<void> setWeight(AppUser user, int id, int weightGrams) async {
+    checkWeigh(user, await _find(user, id), weightGrams);
+    await _dao.setWeight(
+      id,
+      weightGrams: weightGrams,
+      price: calculatePrice(weightGrams),
+    );
+  }
+
+  Future<void> changeStatus(AppUser user, int id, ParcelStatus to) async {
     final parcel = await _find(user, id);
-    return ParcelDetails(parcel: parcel, history: await _dao.getHistory(id));
+    checkTransition(user, parcel, to);
+    await _dao.changeStatus(
+      id,
+      from: parcel.status,
+      to: to,
+      now: DateTime.now(),
+    );
   }
 
   Future<void> add(
@@ -54,7 +95,6 @@ class ParcelRepository {
     await _dao.delete(id);
   }
 
-  /// Бусдын ачааг «байхгүй» гэж хариулна.
   Future<Parcel> _find(AppUser user, int id) async {
     final parcel = await _dao.getById(id);
     if (parcel == null || !canView(user, parcel)) {

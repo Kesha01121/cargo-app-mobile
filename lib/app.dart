@@ -6,6 +6,7 @@ import 'core/router.dart';
 import 'core/theme.dart';
 import 'data/auth_repository.dart';
 import 'data/parcel_repository.dart';
+import 'providers/admin_parcels_provider.dart';
 import 'providers/auth_provider.dart';
 import 'providers/my_parcels_provider.dart';
 
@@ -24,7 +25,6 @@ class CargoApp extends StatefulWidget {
 }
 
 class _CargoAppState extends State<CargoApp> {
-  // Router-ийг build дотор үүсгэвэл rebuild бүрд байршлаа алдана.
   late final AuthProvider _auth;
   late final GoRouter _router;
 
@@ -49,6 +49,9 @@ class _CargoAppState extends State<CargoApp> {
         ChangeNotifierProvider.value(value: _auth),
         ChangeNotifierProvider(
           create: (_) => MyParcelsProvider(widget.parcelRepository),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => AdminParcelsProvider(widget.parcelRepository),
         ),
       ],
       child: MaterialApp.router(

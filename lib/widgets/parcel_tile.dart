@@ -5,12 +5,12 @@ import '../core/theme.dart';
 import '../models/parcel.dart';
 import 'route_line.dart';
 
-/// Жагсаалтын нэг ачаа: трак код, үнэ, тайлбар, маршрут, төлөв.
 class ParcelTile extends StatelessWidget {
-  const ParcelTile({super.key, required this.parcel, required this.onTap});
+  const ParcelTile({super.key, required this.parcel, this.owner, this.onTap});
 
   final Parcel parcel;
-  final VoidCallback onTap;
+  final String? owner;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -46,6 +46,7 @@ class ParcelTile extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
+              if (owner != null) Text(owner!, style: text.bodySmall),
               const SizedBox(height: 12),
               RouteLine(status: parcel.status),
               const SizedBox(height: 8),

@@ -1,7 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Аппын өнгө. Загвар нь ачааны шошго: цаасан шошго, бэх, улбар шар тууз.
-/// Өнгийг зөвхөн эндээс солино.
 class CargoColors {
   CargoColors._();
 
@@ -22,6 +20,7 @@ ThemeData appTheme() {
       primary: CargoColors.ink,
       onPrimary: Colors.white,
       surface: CargoColors.label,
+      surfaceContainerHigh: CargoColors.label,
     ),
     scaffoldBackgroundColor: CargoColors.floor,
     appBarTheme: const AppBarTheme(

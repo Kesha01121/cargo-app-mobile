@@ -7,7 +7,9 @@ import 'package:cargo/data/local/session_storage.dart';
 import 'package:cargo/data/local/user_dao.dart';
 import 'package:cargo/data/parcel_repository.dart';
 import 'package:cargo/models/app_user.dart';
+import 'package:cargo/models/owned_parcel.dart';
 import 'package:cargo/models/parcel.dart';
+import 'package:cargo/models/parcel_status.dart';
 import 'package:cargo/providers/auth_provider.dart';
 import 'package:cargo/screens/admin_home_screen.dart';
 import 'package:cargo/screens/customer_home_screen.dart';
@@ -21,7 +23,6 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 const admin = AppUser(id: 1, name: 'Админ', phone: '99000000', role: .admin);
 const bat = AppUser(id: 2, name: 'Бат', phone: '99112233', role: .customer);
 
-/// Widget тестэд SQLite-гүй ажиллах хуурамч repository.
 class FakeAuthRepository implements AuthRepository {
   FakeAuthRepository({this.saved});
 
@@ -54,10 +55,19 @@ class FakeAuthRepository implements AuthRepository {
   Future<void> logout() async => saved = null;
 }
 
-/// Ачаагүй хэрэглэгч.
 class EmptyParcelRepository extends Fake implements ParcelRepository {
   @override
   Future<List<Parcel>> getMine(AppUser user) async => [];
+
+  @override
+  Future<List<OwnedParcel>> getAll(
+    AppUser user, {
+    String search = '',
+    ParcelStatus? status,
+  }) async => [];
+
+  @override
+  Future<Map<ParcelStatus, int>> countByStatus(AppUser user) async => {};
 }
 
 void main() {
@@ -118,7 +128,6 @@ void main() {
       );
       expect(user.role, UserRole.customer);
 
-      // Шинэ repository = апп дахин нээгдсэн.
       final reopened = AuthRepository(UserDao(db), SessionStorage());
       final restored = await reopened.restore();
       expect(restored!.id, user.id);
@@ -144,7 +153,6 @@ void main() {
 
   group('Дэлгэцүүд', () {
     Future<void> pumpApp(WidgetTester tester, {AppUser? saved}) async {
-      // Утасны хэмжээ: форм бүтнээрээ дэлгэцэд багтана.
       tester.view.physicalSize = const Size(400, 900);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);

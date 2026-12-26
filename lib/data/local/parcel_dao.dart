@@ -1,18 +1,21 @@
 import 'package:sqflite/sqflite.dart';
 
 import '../../core/cargo_exception.dart';
+import '../../models/owned_parcel.dart';
 import '../../models/parcel.dart';
 import '../../models/parcel_status.dart';
 import '../../models/status_change.dart';
 
-/// parcels, status_history хүснэгтийн үйлдлүүд. Эрхийн дүрмийг энд
-/// шалгахгүй (core/parcel_rules.dart). WHERE-ийн утгыг үргэлж `?`-ээр дамжуулна.
 class ParcelDao {
   ParcelDao(this._db);
 
   final Database _db;
 
-  /// Ачаа ба түүхийн эхний мөрийг («Бүртгүүлсэн») нэг transaction-д бичнэ.
+  static const _selectWithOwner = '''
+      SELECT parcels.*, users.name AS owner_name, users.phone AS owner_phone
+      FROM parcels
+      JOIN users ON users.id = parcels.owner_id''';
+
   Future<int> insert({
     required int ownerId,
     required String trackCode,
@@ -37,7 +40,6 @@ class ParcelDao {
     return rows.isEmpty ? null : Parcel.fromMap(rows.first);
   }
 
-  /// Нэг хэрэглэгчийн ачаанууд, шинэ нь эхэндээ.
   Future<List<Parcel>> getByOwner(int ownerId) async {
     final rows = await _db.query(
       'parcels',
@@ -46,6 +48,40 @@ class ParcelDao {
       orderBy: 'created_at DESC, id DESC',
     );
     return rows.map(Parcel.fromMap).toList();
+  }
+
+  Future<List<OwnedParcel>> getAll({
+    required String search,
+    ParcelStatus? status,
+  }) async {
+    final rows = await _db.rawQuery(
+      '''
+      $_selectWithOwner
+      WHERE (instr(parcels.track_code, ?) > 0 OR instr(users.phone, ?) > 0)
+        ${status == null ? '' : 'AND parcels.status = ?'}
+      ORDER BY parcels.created_at DESC, parcels.id DESC
+      ''',
+      [search, search, ?status?.name],
+    );
+    return rows.map(OwnedParcel.fromMap).toList();
+  }
+
+  Future<OwnedParcel> getWithOwner(int id) async {
+    final rows = await _db.rawQuery('$_selectWithOwner WHERE parcels.id = ?', [
+      id,
+    ]);
+    return OwnedParcel.fromMap(rows.single);
+  }
+
+  Future<Map<ParcelStatus, int>> countByStatus() async {
+    final rows = await _db.rawQuery(
+      'SELECT status, COUNT(*) AS total FROM parcels GROUP BY status',
+    );
+    return {
+      for (final row in rows)
+        ParcelStatus.values.byName(row['status'] as String):
+            row['total'] as int,
+    };
   }
 
   Future<List<StatusChange>> getHistory(int parcelId) async {
@@ -57,10 +93,6 @@ class ParcelDao {
     );
     return rows.map(StatusChange.fromMap).toList();
   }
-
-  // Доорх засвар, устгал, жин, төлөв бүр WHERE-д хүлээгдэж буй төлөвийг
-  // давхар шалгана. Дэлгэц нээлттэй байх зуур төлөв нь өөрчлөгдсөн бол
-  // 0 мөр өөрчлөгдөж, алдаа шиднэ.
 
   Future<void> updateInfo(
     int id, {
@@ -99,8 +131,6 @@ class ParcelDao {
     _expectChanged(count);
   }
 
-  /// Төлөв ба түүхийг нэг transaction-д бичнэ: аль нэг нь амжилтгүй бол
-  /// хоёулаа буцна.
   Future<void> changeStatus(
     int id, {
     required ParcelStatus from,
@@ -136,7 +166,6 @@ class ParcelDao {
     }
   }
 
-  /// track_code-ийн UNIQUE алдааг ойлгомжтой мессеж болгоно.
   Future<T> _guardTrackCode<T>(Future<T> Function() action) async {
     try {
       return await action();

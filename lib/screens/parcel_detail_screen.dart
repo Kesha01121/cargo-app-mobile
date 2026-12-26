@@ -3,19 +3,16 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../core/cargo_exception.dart';
-import '../core/format.dart';
 import '../core/parcel_rules.dart';
 import '../core/router.dart';
 import '../models/parcel.dart';
 import '../models/parcel_details.dart';
 import '../providers/auth_provider.dart';
 import '../providers/my_parcels_provider.dart';
-import '../widgets/barcode.dart';
-import '../widgets/label_card.dart';
 import '../widgets/message_view.dart';
+import '../widgets/parcel_label.dart';
 import '../widgets/route_line.dart';
 
-/// Нэг ачаа: шошго (жин, үнэ, баркод) ба 5 зогсоолтой маршрут.
 class ParcelDetailScreen extends StatefulWidget {
   const ParcelDetailScreen({super.key, required this.parcelId});
 
@@ -103,28 +100,10 @@ class _ParcelDetailScreenState extends State<ParcelDetailScreen> {
   Widget _buildDetails(ParcelDetails details) {
     final parcel = details.parcel;
     final user = context.watch<AuthProvider>().user;
-    final text = Theme.of(context).textTheme;
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        LabelCard(
-          stub: Barcode(parcel.trackCode),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(parcel.description, style: text.titleLarge),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: _fact('Жин', formatWeight(parcel.weightGrams)),
-                  ),
-                  Expanded(child: _fact('Үнэ', formatPrice(parcel.price))),
-                ],
-              ),
-            ],
-          ),
-        ),
+        ParcelLabel(parcel: parcel),
         const SizedBox(height: 20),
         RouteMap(status: parcel.status, history: details.history),
         if (user != null && canModify(user, parcel)) ...[
@@ -155,12 +134,4 @@ class _ParcelDetailScreenState extends State<ParcelDetailScreen> {
       ],
     );
   }
-
-  Widget _fact(String label, String value) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(label),
-      Text(value, style: Theme.of(context).textTheme.titleMedium),
-    ],
-  );
 }
