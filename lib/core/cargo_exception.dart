@@ -1,5 +1,3 @@
-/// Системийн дүрэм зөрчигдсөн үеийн алдаа.
-/// [message]-ийг хэрэглэгчид шууд харуулж болно.
 class CargoException implements Exception {
   const CargoException(this.message);
 
@@ -7,4 +5,8 @@ class CargoException implements Exception {
 
   @override
   String toString() => message;
+}
+
+class OfflineException extends CargoException {
+  const OfflineException() : super('Интернэт холболтоо шалгана уу');
 }

@@ -58,15 +58,20 @@ class _ParcelDetailScreenState extends State<ParcelDetailScreen> {
       ),
     );
     if (confirmed != true || !mounted) return;
+    var message = 'Устгаж чадсангүй. Дахин оролдоно уу';
     try {
       await context.read<MyParcelsProvider>().delete(parcel.id);
       if (mounted) context.pop();
+      return;
     } on CargoException catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(e.message)));
-      _reload();
+      message = e.message;
+    } catch (e) {
+      debugPrint('Ачаа устгахад алдаа: $e');
     }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+    _reload();
   }
 
   @override

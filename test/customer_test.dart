@@ -23,6 +23,9 @@ class FailingOnceRepository extends Fake implements ParcelRepository {
   bool _failed = false;
 
   @override
+  Future<void> sync(AppUser user) async {}
+
+  @override
   Future<List<Parcel>> getMine(AppUser user) async {
     if (_failed) return [];
     _failed = true;

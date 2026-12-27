@@ -4,14 +4,11 @@ import '../../core/cargo_exception.dart';
 import '../../core/password_hasher.dart';
 import '../../models/app_user.dart';
 
-/// users хүснэгттэй ажиллах цорын ганц газар.
 class UserDao {
   UserDao(this._db);
 
   final Database _db;
 
-  /// Шинэ хэрэглэгч. Роль параметр байхгүй: аппаас бүртгүүлсэн хүн
-  /// үргэлж customer байна.
   Future<AppUser> insertCustomer({
     required String name,
     required String phone,
@@ -35,7 +32,36 @@ class UserDao {
     }
   }
 
-  /// Утас, нууц үг таарвал хэрэглэгчийг, үгүй бол null буцаана.
+  Future<AppUser> save({
+    required String name,
+    required String phone,
+    required String password,
+    required UserRole role,
+  }) async {
+    final salt = newSalt();
+    final values = {
+      'name': name,
+      'phone': phone,
+      'password_hash': hashPassword(password, salt),
+      'password_salt': salt,
+      'role': role.name,
+    };
+    final rows = await _db.query(
+      'users',
+      columns: ['id'],
+      where: 'phone = ?',
+      whereArgs: [phone],
+    );
+    final int id;
+    if (rows.isEmpty) {
+      id = await _db.insert('users', values);
+    } else {
+      id = rows.first['id'] as int;
+      await _db.update('users', values, where: 'id = ?', whereArgs: [id]);
+    }
+    return AppUser(id: id, name: name, phone: phone, role: role);
+  }
+
   Future<AppUser?> findByCredentials(String phone, String password) async {
     final rows = await _db.query(
       'users',

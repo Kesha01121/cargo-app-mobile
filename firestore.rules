@@ -1,0 +1,95 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function userData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isAdmin() {
+      return signedIn() && userData().role == 'admin';
+    }
+
+    function changed() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+
+    function validText(value) {
+      return value is string && value.size() > 0 && value.size() <= 500;
+    }
+
+    match /users/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'phone', 'role'])
+        && request.resource.data.role == 'customer'
+        && request.resource.data.phone.matches('^[6-9][0-9]{7}$')
+        && request.auth.token.email == request.resource.data.phone + '@test.com'
+        && validText(request.resource.data.name);
+    }
+
+    match /parcels/{trackCode} {
+      function isOwner() {
+        return signedIn() && resource.data.ownerUid == request.auth.uid;
+      }
+
+      function newParcel() {
+        let data = request.resource.data;
+        return data.keys().hasOnly(['ownerUid', 'ownerName', 'ownerPhone', 'description', 'status', 'history'])
+          && trackCode.matches('^[A-Z0-9]{8,20}$')
+          && data.ownerUid == request.auth.uid
+          && data.ownerName == userData().name
+          && data.ownerPhone == userData().phone
+          && userData().role == 'customer'
+          && validText(data.description)
+          && data.status == 'registered'
+          && data.history.keys().hasOnly(['registered'])
+          && data.history.registered is timestamp;
+      }
+
+      function editInfo() {
+        return resource.data.status == 'registered'
+          && changed().hasOnly(['description'])
+          && validText(request.resource.data.description);
+      }
+
+      function weigh() {
+        let data = request.resource.data;
+        return resource.data.status == 'arrived'
+          && changed().hasOnly(['weightGrams', 'price'])
+          && data.weightGrams is int
+          && data.weightGrams > 0
+          && data.weightGrams <= 1000000
+          && data.price is int
+          && data.price >= 3000;
+      }
+
+      function advance() {
+        let next = {
+          'registered': 'arrived',
+          'arrived': 'inTransit',
+          'inTransit': 'inUb',
+          'inUb': 'delivered'
+        };
+        let from = resource.data.status;
+        let to = request.resource.data.status;
+        return from in next
+          && to == next[from]
+          && (to != 'inTransit' || 'weightGrams' in resource.data)
+          && changed().hasOnly(['status', 'history'])
+          && request.resource.data.history.diff(resource.data.history).affectedKeys().hasOnly([to])
+          && request.resource.data.history[to] is timestamp;
+      }
+
+      allow read: if isOwner() || isAdmin();
+      allow create: if signedIn() && newParcel();
+      allow update: if (isOwner() && editInfo()) || (isAdmin() && (weigh() || advance()));
+      allow delete: if isOwner() && resource.data.status == 'registered';
+    }
+  }
+}

@@ -1,13 +1,12 @@
 import 'package:flutter/foundation.dart';
 
+import '../core/cargo_exception.dart';
 import '../data/parcel_repository.dart';
 import '../models/app_user.dart';
 import '../models/parcel.dart';
 import '../models/parcel_details.dart';
 import '../models/parcel_status.dart';
 
-/// Нэвтэрсэн хэрэглэгчийн ачаанууд. Нэмэх, засах, устгах бүрийн дараа
-/// жагсаалтыг сангаас дахин уншина.
 class MyParcelsProvider extends ChangeNotifier {
   MyParcelsProvider(this._repository);
 
@@ -17,40 +16,37 @@ class MyParcelsProvider extends ChangeNotifier {
   List<Parcel> _parcels = [];
   bool _isLoading = true;
   bool _hasError = false;
+  String? _syncError;
 
   List<Parcel> get parcels => _parcels;
   bool get isLoading => _isLoading;
-  bool get hasError => _hasError;
+  bool get hasError => _hasError || (_syncError != null && _parcels.isEmpty);
+  String? get syncError => _syncError;
 
-  /// Олгогдоогүй ачаанууд.
   Iterable<Parcel> get _active =>
       _parcels.where((p) => p.status != ParcelStatus.delivered);
 
-  /// Олгогдоогүй ачаануудын нийт төлбөр.
   int get totalDue => _active.fold(0, (sum, p) => sum + (p.price ?? 0));
 
-  /// Жинлээгүй тул нийт төлбөрт ороогүй ачааны тоо.
   int get unweighedCount => _active.where((p) => p.price == null).length;
 
-  /// Нүүр дэлгэц нээгдэхэд дуудна. Өмнөх хүний жагсаалт үлдэхгүй.
   void open(AppUser user) {
     _user = user;
     _parcels = [];
     _isLoading = true;
     _hasError = false;
-    _load();
+    _syncError = null;
+    _syncAndLoad();
   }
 
-  void retry() {
+  void refresh() {
     _isLoading = true;
     _hasError = false;
     notifyListeners();
-    _load();
+    _syncAndLoad();
   }
 
   Future<ParcelDetails> getDetails(int id) => _repository.getDetails(_user, id);
-
-  // Доорх гурав дүрэм зөрчвөл CargoException шиднэ, дэлгэц нь харуулна.
 
   Future<void> add({
     required String trackCode,
@@ -83,11 +79,26 @@ class MyParcelsProvider extends ChangeNotifier {
     await _load();
   }
 
+  Future<void> _syncAndLoad() async {
+    final user = _user;
+    String? error;
+    try {
+      await _repository.sync(user);
+    } on CargoException catch (e) {
+      error = e.message;
+    } catch (e) {
+      debugPrint('Серверээс уншихад алдаа: $e');
+      error = 'Серверээс уншиж чадсангүй';
+    }
+    if (user.id != _user.id) return;
+    _syncError = error;
+    await _load();
+  }
+
   Future<void> _load() async {
     final user = _user;
     try {
       final parcels = await _repository.getMine(user);
-      // Уншиж байх зуур өөр хүн нэвтэрсэн бол хуучин хариуг хаяна.
       if (user.id != _user.id) return;
       _parcels = parcels;
       _hasError = false;

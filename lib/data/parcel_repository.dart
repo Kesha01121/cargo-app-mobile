@@ -7,12 +7,21 @@ import '../models/owned_parcel.dart';
 import '../models/parcel.dart';
 import '../models/parcel_details.dart';
 import '../models/parcel_status.dart';
+import 'cloud/cloud_parcels.dart';
 import 'local/parcel_dao.dart';
 
 class ParcelRepository {
-  ParcelRepository(this._dao);
+  ParcelRepository(this._dao, [this._cloud]);
 
   final ParcelDao _dao;
+  final CloudParcels? _cloud;
+
+  Future<void> sync(AppUser user) async {
+    final cloud = _cloud;
+    if (cloud == null) return;
+    final parcels = await cloud.getAll(user);
+    await _dao.replaceAll(parcels, ownerId: user.isAdmin ? null : user.id);
+  }
 
   Future<List<Parcel>> getMine(AppUser user) => _dao.getByOwner(user.id);
 
@@ -42,23 +51,23 @@ class ParcelRepository {
   }
 
   Future<void> setWeight(AppUser user, int id, int weightGrams) async {
-    checkWeigh(user, await _find(user, id), weightGrams);
-    await _dao.setWeight(
-      id,
+    final parcel = await _find(user, id);
+    checkWeigh(user, parcel, weightGrams);
+    final price = calculatePrice(weightGrams);
+    await _cloud?.setWeight(
+      parcel.trackCode,
       weightGrams: weightGrams,
-      price: calculatePrice(weightGrams),
+      price: price,
     );
+    await _dao.setWeight(id, weightGrams: weightGrams, price: price);
   }
 
   Future<void> changeStatus(AppUser user, int id, ParcelStatus to) async {
     final parcel = await _find(user, id);
     checkTransition(user, parcel, to);
-    await _dao.changeStatus(
-      id,
-      from: parcel.status,
-      to: to,
-      now: DateTime.now(),
-    );
+    final now = DateTime.now();
+    await _cloud?.changeStatus(parcel.trackCode, to: to, now: now);
+    await _dao.changeStatus(id, from: parcel.status, to: to, now: now);
   }
 
   Future<void> add(
@@ -67,11 +76,15 @@ class ParcelRepository {
     required String description,
   }) async {
     _checkInput(trackCode, description);
+    final code = normalizeTrackCode(trackCode);
+    final text = description.trim();
+    final now = DateTime.now();
+    await _cloud?.add(user, trackCode: code, description: text, now: now);
     await _dao.insert(
       ownerId: user.id,
-      trackCode: normalizeTrackCode(trackCode),
-      description: description.trim(),
-      now: DateTime.now(),
+      trackCode: code,
+      description: text,
+      now: now,
     );
   }
 
@@ -81,17 +94,19 @@ class ParcelRepository {
     required String trackCode,
     required String description,
   }) async {
-    checkModify(user, await _find(user, id));
+    final parcel = await _find(user, id);
+    checkModify(user, parcel);
     _checkInput(trackCode, description);
-    await _dao.updateInfo(
-      id,
-      trackCode: normalizeTrackCode(trackCode),
-      description: description.trim(),
-    );
+    final code = normalizeTrackCode(trackCode);
+    final text = description.trim();
+    await _cloud?.update(user, parcel, trackCode: code, description: text);
+    await _dao.updateInfo(id, trackCode: code, description: text);
   }
 
   Future<void> delete(AppUser user, int id) async {
-    checkModify(user, await _find(user, id));
+    final parcel = await _find(user, id);
+    checkModify(user, parcel);
+    await _cloud?.delete(parcel.trackCode);
     await _dao.delete(id);
   }
 

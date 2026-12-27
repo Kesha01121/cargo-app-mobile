@@ -57,6 +57,9 @@ class FakeAuthRepository implements AuthRepository {
 
 class EmptyParcelRepository extends Fake implements ParcelRepository {
   @override
+  Future<void> sync(AppUser user) async {}
+
+  @override
   Future<List<Parcel>> getMine(AppUser user) async => [];
 
   @override

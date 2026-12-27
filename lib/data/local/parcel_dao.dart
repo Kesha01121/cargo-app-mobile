@@ -1,6 +1,8 @@
 import 'package:sqflite/sqflite.dart';
 
 import '../../core/cargo_exception.dart';
+import '../../models/app_user.dart';
+import '../../models/cloud_parcel.dart';
 import '../../models/owned_parcel.dart';
 import '../../models/parcel.dart';
 import '../../models/parcel_status.dart';
@@ -146,6 +148,70 @@ class ParcelDao {
     _expectChanged(count);
     await _insertHistory(txn, id, to, now);
   });
+
+  Future<void> replaceAll(List<CloudParcel> parcels, {required int? ownerId}) =>
+      _db.transaction((txn) async {
+        final saved = await txn.query(
+          'parcels',
+          columns: ['id', 'track_code'],
+          where: ownerId == null ? null : 'owner_id = ?',
+          whereArgs: [?ownerId],
+        );
+        final codes = parcels.map((p) => p.trackCode).toSet();
+        for (final row in saved) {
+          if (codes.contains(row['track_code'])) continue;
+          await txn.delete('parcels', where: 'id = ?', whereArgs: [row['id']]);
+        }
+        for (final parcel in parcels) {
+          await _save(txn, parcel);
+        }
+      });
+
+  Future<void> _save(Transaction txn, CloudParcel parcel) async {
+    final values = {
+      'owner_id': await _ownerId(txn, parcel),
+      'track_code': parcel.trackCode,
+      'description': parcel.description,
+      'status': parcel.status.name,
+      'weight_grams': parcel.weightGrams,
+      'price': parcel.price,
+      'created_at': parcel.history[ParcelStatus.registered]!.toIso8601String(),
+    };
+    final rows = await txn.query(
+      'parcels',
+      columns: ['id'],
+      where: 'track_code = ?',
+      whereArgs: [parcel.trackCode],
+    );
+    final int id;
+    if (rows.isEmpty) {
+      id = await txn.insert('parcels', values);
+    } else {
+      id = rows.first['id'] as int;
+      await txn.update('parcels', values, where: 'id = ?', whereArgs: [id]);
+    }
+    await txn.delete('status_history', where: 'parcel_id = ?', whereArgs: [id]);
+    for (final MapEntry(key: status, value: time) in parcel.history.entries) {
+      await _insertHistory(txn, id, status, time);
+    }
+  }
+
+  Future<int> _ownerId(Transaction txn, CloudParcel parcel) async {
+    final rows = await txn.query(
+      'users',
+      columns: ['id'],
+      where: 'phone = ?',
+      whereArgs: [parcel.ownerPhone],
+    );
+    if (rows.isNotEmpty) return rows.first['id'] as int;
+    return txn.insert('users', {
+      'name': parcel.ownerName,
+      'phone': parcel.ownerPhone,
+      'password_hash': '',
+      'password_salt': '',
+      'role': UserRole.customer.name,
+    });
+  }
 
   Future<void> _insertHistory(
     Transaction txn,

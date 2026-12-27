@@ -10,6 +10,7 @@ import '../widgets/logout_button.dart';
 import '../widgets/message_view.dart';
 import '../widgets/parcel_tile.dart';
 import '../widgets/route_filter.dart';
+import '../widgets/sync_error_banner.dart';
 import '../widgets/tape_stripe.dart';
 
 class AdminHomeScreen extends StatefulWidget {
@@ -46,11 +47,20 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Бүх ачаа'),
-        actions: const [LogoutButton()],
+        actions: [
+          IconButton(
+            tooltip: 'Шинэчлэх',
+            icon: const Icon(Icons.refresh),
+            onPressed: provider.refresh,
+          ),
+          const LogoutButton(),
+        ],
       ),
       body: Column(
         children: [
           const TapeStripe(),
+          if (provider.syncError case final error? when !provider.hasError)
+            SyncErrorBanner(error),
           Material(
             color: CargoColors.label,
             child: Padding(
@@ -93,9 +103,9 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     if (provider.hasError) {
       return MessageView(
         icon: Icons.error_outline,
-        message: 'Ачааны жагсаалтыг уншиж чадсангүй',
+        message: provider.syncError ?? 'Ачааны жагсаалтыг уншиж чадсангүй',
         actionLabel: 'Дахин оролдох',
-        onAction: provider.retry,
+        onAction: provider.refresh,
       );
     }
     if (provider.parcels.isEmpty) {

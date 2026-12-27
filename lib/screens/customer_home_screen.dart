@@ -12,6 +12,7 @@ import '../widgets/label_card.dart';
 import '../widgets/logout_button.dart';
 import '../widgets/message_view.dart';
 import '../widgets/parcel_tile.dart';
+import '../widgets/sync_error_banner.dart';
 import '../widgets/tape_stripe.dart';
 
 class CustomerHomeScreen extends StatefulWidget {
@@ -35,7 +36,14 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Миний ачаа'),
-        actions: const [LogoutButton()],
+        actions: [
+          IconButton(
+            tooltip: 'Шинэчлэх',
+            icon: const Icon(Icons.refresh),
+            onPressed: provider.refresh,
+          ),
+          const LogoutButton(),
+        ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: CargoColors.tape,
@@ -47,13 +55,14 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
       body: Column(
         children: [
           const TapeStripe(),
+          if (provider.syncError case final error? when !provider.hasError)
+            SyncErrorBanner(error),
           Expanded(child: _buildBody(provider)),
         ],
       ),
     );
   }
 
-  /// Дөрвөн төлөв: ачаалж буй, алдаа, хоосон, өгөгдөлтэй.
   Widget _buildBody(MyParcelsProvider provider) {
     if (provider.isLoading) {
       return const Center(child: CircularProgressIndicator());
@@ -61,9 +70,9 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
     if (provider.hasError) {
       return MessageView(
         icon: Icons.error_outline,
-        message: 'Ачааны жагсаалтыг уншиж чадсангүй',
+        message: provider.syncError ?? 'Ачааны жагсаалтыг уншиж чадсангүй',
         actionLabel: 'Дахин оролдох',
-        onAction: provider.retry,
+        onAction: provider.refresh,
       );
     }
     if (provider.parcels.isEmpty) {
@@ -73,7 +82,6 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
       );
     }
     return ListView(
-      // Доод зай: сүүлийн ачаа «Ачаа нэмэх» товчны ард орохгүй.
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
       children: [
         _TotalLabel(provider: provider),
@@ -89,7 +97,6 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
   }
 }
 
-/// Нийт төлбөр. Тасалбар дээр нь ачаа авахад үзүүлэх утасны баркод.
 class _TotalLabel extends StatelessWidget {
   const _TotalLabel({required this.provider});
 
